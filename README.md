@@ -28,6 +28,20 @@ make
 
 Copy `lifeline` to the running QNX target, then as root:
 
+## Results
+Tested on QNX SDP 8.0 on x86_64 under QEMU software emulation, so the times show behavior, not hard real-time performance.
+
+| Fault injected | Detected after | Back to normal after |
+|---|---|---|
+| Pump crash | 11 to 15 ms | 42 to 44 ms |
+| Sensor crash | 16 ms | 42 ms |
+| Pump freeze | 216 ms | 245 ms |
+| Sensor freeze | 196 ms | 223 ms |
+
+Freezes take longer because the supervisor waits 200 ms without a heartbeat before acting.
+
+## Where QNX is used
+Message passing (`run_sensor`, `run_pump`), pulses and timers (`run_supervisor`), the name service (`name_attach`/`name_open`), `TimerTimeout`, and `SCHED_FIFO` priorities, all in `lifeline.c`.
 ```sh
 chmod +x lifeline
 ./lifeline
