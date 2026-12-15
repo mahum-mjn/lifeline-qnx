@@ -8,6 +8,7 @@ Lifeline runs three QNX processes: a simulated pressure **sensor**, a **pump** c
 
 ## Demo
 The demo video shows `lifeline` running on QNX 8.0 in QEMU, with a crash and a freeze injected into each process.
+Demo video: https://youtu.be/eLBnS-KD21E
 
 ## How it uses QNX 8.0
 All of this is in `lifeline.c`:
@@ -32,10 +33,54 @@ make
 ## Build and boot the QNX image
 ```sh
 sudo apt install -y qemu-system-x86 bridge-utils
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519   # skip if you already have a key
 mkdir ~/qnxvm && cd ~/qnxvm
 mkqnximage --type=qemu --arch=x86_64 --ssh-ident=$HOME/.ssh/id_ed25519.pub --build
 ```
-Add the SSH helper files and rebuild, then boot with a QEMU command that forwards port 2222 to the guest's SSH port. We followed this guide for both: https://dev.to/adedayoke/run-qnx-80-on-windows-with-wsl2-and-capture-your-first-kernel-trace-5ekg (steps 4 to 6).
+Add the SSH helper files, then rebuild:
+```sh
+cd ~/qnxvm
+cat >> local/snippets/ifs_env.custom <<'EOF'
+procmgr_symlink /system/bin/sshd-session /usr/libexec/sshd-session
+procmgr_symlink /system/bin/sshd-auth /usr/libexec/sshd-auth
+EOF
+cat >> local/snippets/system_files.custom <<'EOF'
+bin/sshd-auth=usr/libexec/sshd-auth
+EOF
+mkqnximage --build
+```
+
+Boot QNX in QEMU from `~/qnxvm` (SSH is forwarded to port 2222; press Ctrl-A then X to stop it):
+```sh
+qemu-system-x86_64 -smp 2 --cpu max -m 1G \
+  -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 \
+  -netdev user,id=net0,hostfwd=tcp::2222-:22 \
+  -device virtio-net-pci,netdev=net0,mac=52:54:00:ff:98:86 \
+  -pidfile output/qemu.pid -nographic -kernel output/ifs.bin -serial mon:stdio \
+  -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0
+```
+
+At the QNX `#` prompt, paste this to start the SSH server (adapted from step 5 of https://dev.to/adedayoke/run-qnx-80-on-windows-with-wsl2-and-capture-your-first-kernel-trace-5ekg):
+```sh
+cat > /data/home/root/sshd_nopam.conf <<'EOF'
+HostKey /data/var/ssh/ssh_host_ed25519_key
+UsePAM no
+PasswordAuthentication no
+PidFile none
+AuthorizedKeysFile .ssh/authorized_keys
+Subsystem sftp /system/bin/sftp-server
+SshdSessionPath /system/bin/sshd-session
+PermitUserEnvironment yes
+EOF
+cat > /data/home/root/.ssh/environment <<'EOF'
+PATH=/proc/boot:/system/bin
+EOF
+chmod 600 /data/home/root/.ssh/environment
+cat > /data/home/root/start_ssh.sh <<'EOF'
+/system/bin/sshd -D -e -f /data/home/root/sshd_nopam.conf > /tmp/sshd.log 2>&1 &
+EOF
+sh /data/home/root/start_ssh.sh
+```
 
 ## Run
 From a second terminal, copy the program to the target:
