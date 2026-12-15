@@ -18,7 +18,7 @@ All of this is in `lifeline.c`:
 - Separate processes on the microkernel, with `SCHED_FIFO` priorities
 
 ## Requirements
-- QNX SDP 8.0 (free QNX Everywhere licence), installed to `~/qnx800`. Version used: **FILL IN**
+- QNX SDP 8.0 (free QNX Everywhere licence), installed to `~/qnx800`. Version used: QNX SDP 8.0 with the latest 8.0.x package updates (kernel build 2026/10/30, reported by uname as "QNX 8.0.0")
 - Host: Ubuntu 22.04 on WSL2
 - Target: QNX 8.0 x86_64 image run in QEMU
 - Toolchain: `qcc -Vgcc_ntox86_64`
