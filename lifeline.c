@@ -32,7 +32,7 @@ enum { P_TICK = _PULSE_CODE_MINAVAIL, P_HB_SENSOR, P_HB_PUMP, P_RATE };
 enum { SENSOR, PUMP, NCHILD };
 
 typedef struct { uint16_t type; int pressure; } reading_t;
-typedef union { uint16_t type; struct _pulse pulse; reading_t r; } msg_t;
+typedef union { uint16_t type; struct _pulse pulse; reading_t r; } lmsg_t;
 
 typedef struct {
     const char *role;
@@ -57,7 +57,7 @@ static void set_prio(int prio) {
 
 /* Answer the system messages that arrive on a name_attach channel.
  * Returns 1 if the message was handled here. */
-static int system_msg(int rcvid, msg_t *m) {
+static int system_msg(int rcvid, lmsg_t *m) {
     if (rcvid == 0) {
         if (m->pulse.code == _PULSE_CODE_DISCONNECT) ConnectDetach(m->pulse.scoid);
         else if (m->pulse.code == _PULSE_CODE_UNBLOCK) MsgError(m->pulse.value.sival_int, EINTR);
@@ -93,7 +93,7 @@ static void run_pump(void) {
     uint64_t last_data = 0;
     int pressure = 0;
     for (;;) {
-        msg_t m;
+        lmsg_t m;
         uint64_t timeout = PERIOD;
         TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, NULL, &timeout, NULL);
         int rcvid = MsgReceive(att->chid, &m, sizeof m, NULL);
@@ -157,7 +157,7 @@ static void run_supervisor(void) {
 
     int rate = 0, ticks = 0;
     for (;;) {
-        msg_t m;
+        lmsg_t m;
         int rcvid = MsgReceive(att->chid, &m, sizeof m, NULL);
         if (rcvid == -1 || system_msg(rcvid, &m)) continue;
         if (rcvid > 0) { MsgError(rcvid, ENOSYS); continue; }
